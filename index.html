@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <!-- Hace que la página se vea bien en el móvil -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Pide a Google y compañía que NO indexen la página (privacidad) -->
+  <meta name="robots" content="noindex, nofollow">
+  <title>Nuestra cuenta atrás</title>
+
+  <style>
+    /* ====== COLORES: cámbialos a tu gusto ====== */
+    :root {
+      --fondo-1: #ff9a9e;   /* color de arriba del degradado */
+      --fondo-2: #fad0c4;   /* color de abajo del degradado */
+      --texto:   #3b1f2b;   /* color de las letras */
+      --tarjeta: rgba(255, 255, 255, 0.55);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--texto);
+      background: linear-gradient(160deg, var(--fondo-1), var(--fondo-2));
+      text-align: center;
+    }
+
+    .tarjeta {
+      width: 100%;
+      max-width: 420px;
+      padding: 36px 24px;
+      border-radius: 28px;
+      background: var(--tarjeta);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+    }
+
+    .titulo  { font-size: 1.1rem; font-weight: 600; opacity: 0.8; }
+    .dias    { font-size: 7rem; font-weight: 800; line-height: 1; margin: 16px 0 4px; }
+    .etiqueta{ font-size: 1.4rem; font-weight: 600; }
+    .reloj   { font-size: 1rem; margin-top: 18px; opacity: 0.75; font-variant-numeric: tabular-nums; }
+    .fecha   { font-size: 0.95rem; margin-top: 24px; opacity: 0.7; }
+    .corazon { font-size: 2rem; margin-top: 12px; }
+    label    { display: block; font-size: 0.85rem; opacity: 0.7; margin: 28px 0 8px; }
+    input[type="datetime-local"] {
+      font-size: 1.1rem; padding: 10px 14px; border-radius: 12px;
+      border: none; width: 100%; max-width: 300px; color: var(--texto);
+    }
+  </style>
+</head>
+<body>
+  <main class="tarjeta">
+    <p class="titulo" id="titulo">Faltan</p>
+    <p class="dias" id="dias">--</p>
+    <p class="etiqueta" id="etiqueta">días</p>
+    <p class="reloj" id="reloj"></p>
+    <p class="fecha" id="fecha"></p>
+    <p class="corazon">❤️</p>
+
+    <!-- Para probar: cambia la fecha aquí (de momento solo se guarda en ESTE móvil/ordenador) -->
+    <label for="selector">Cambiar fecha del encuentro</label>
+    <input type="datetime-local" id="selector">
+  </main>
+
+  <script>
+    // =====================================================
+    //  CONFIGURACIÓN: fecha y hora del encuentro
+    //  Formato: "AAAA-MM-DDTHH:MM" (año-mes-día, una T, hora:minutos)
+    // =====================================================
+    const FECHA_INICIAL = "2026-12-26T21:00";   // se usa si aún no has elegido otra
+    const LUGAR = "";                           // opcional, por ejemplo "Madrid"
+
+    // --- A partir de aquí no hace falta tocar nada ---
+
+    // Convierte "2026-12-26T21:00" en una fecha con tu hora local
+    function fechaLocal(texto) {
+      const [dia, hora = "00:00"] = texto.split("T");
+      const [a, m, d] = dia.split("-").map(Number);
+      const [hh, mm] = hora.split(":").map(Number);
+      return new Date(a, m - 1, d, hh, mm);
+    }
+
+    // Días de calendario entre hoy y el día del encuentro.
+    // Usamos Date.UTC para que el cambio de horario (verano/invierno)
+    // no descuadre la cuenta en un día.
+    function diasHasta(objetivo, ahora) {
+      const hoy  = Date.UTC(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+      const meta = Date.UTC(objetivo.getFullYear(), objetivo.getMonth(), objetivo.getDate());
+      return Math.round((meta - hoy) / 86400000); // 86400000 ms = 1 día
+    }
+
+    // "localStorage" es una pequeña memoria del navegador: guarda la fecha
+    // que elijas para que siga ahí al volver a abrir la página.
+    const CLAVE = "fechaHoraEncuentro";
+    const guardada = localStorage.getItem(CLAVE) || FECHA_INICIAL;
+    let objetivo = fechaLocal(guardada);
+
+    const selector = document.getElementById("selector");
+    selector.value = guardada;
+    selector.addEventListener("change", () => {
+      if (!selector.value) return;
+      localStorage.setItem(CLAVE, selector.value);
+      objetivo = fechaLocal(selector.value);
+      mostrarFecha();
+      actualizar();
+    });
+
+    // Muestra la fecha bonita: "sábado, 26 de diciembre de 2026 a las 21:00"
+    function mostrarFecha() {
+      const fechaBonita = objetivo.toLocaleDateString("es-ES", {
+        weekday: "long", day: "numeric", month: "long", year: "numeric"
+      });
+      const hora = objetivo.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("fecha").textContent =
+        "Nos vemos el " + fechaBonita + " a las " + hora + (LUGAR ? " en " + LUGAR : "");
+    }
+
+    function dosCifras(n) { return String(n).padStart(2, "0"); }
+
+    // Convierte milisegundos en "6 d 02 h 21 min 05 s"
+    function textoTiempo(ms) {
+      const d = Math.floor(ms / 86400000); ms %= 86400000;
+      const h = Math.floor(ms / 3600000);  ms %= 3600000;
+      const m = Math.floor(ms / 60000);    ms %= 60000;
+      const s = Math.floor(ms / 1000);
+      return (d > 0 ? d + " d " : "") + dosCifras(h) + " h " +
+             dosCifras(m) + " min " + dosCifras(s) + " s";
+    }
+
+    function actualizar() {
+      const ahora = new Date();
+      const dias  = diasHasta(objetivo, ahora);
+      const resto = objetivo - ahora;          // milisegundos que faltan
+
+      const elTitulo   = document.getElementById("titulo");
+      const elDias     = document.getElementById("dias");
+      const elEtiqueta = document.getElementById("etiqueta");
+      const elReloj    = document.getElementById("reloj");
+
+      if (dias > 0) {
+        // Aún no es el día: el número grande baja cada medianoche
+        elTitulo.textContent   = "Faltan";
+        elDias.textContent     = dias;
+        elEtiqueta.textContent = dias === 1 ? "día" : "días";
+        elReloj.textContent    = "Exactamente: " + textoTiempo(resto);
+      } else if (resto > 0) {
+        // Es el día, pero aún no ha llegado la hora
+        elTitulo.textContent   = "¡Es hoy!";
+        elDias.textContent     = "🥰";
+        elEtiqueta.textContent = "Nos vemos en";
+        elReloj.textContent    = textoTiempo(resto);
+      } else if (dias === 0) {
+        // Ya llegó la hora (hasta que acabe el día)
+        elTitulo.textContent   = "¡Por fin!";
+        elDias.textContent     = "🎉";
+        elEtiqueta.textContent = "¡Ya estamos juntos!";
+        elReloj.textContent    = "";
+      } else {
+        elTitulo.textContent   = "Ya nos vimos";
+        elDias.textContent     = "💌";
+        elEtiqueta.textContent = "Añade la próxima fecha";
+        elReloj.textContent    = "";
+      }
+    }
+
+    mostrarFecha();
+    actualizar();                    // al abrir la página
+    setInterval(actualizar, 1000);   // y después, cada segundo
+  </script>
+</body>
+</html>
