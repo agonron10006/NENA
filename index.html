@@ -6,6 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Pide a Google y compañía que NO indexen la página (privacidad) -->
   <meta name="robots" content="noindex, nofollow">
+  <!-- Para que al "Añadir a pantalla de inicio" se abra a pantalla completa -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nosotros">
   <title>Nuestra cuenta atrás</title>
 
   <style>
@@ -14,6 +17,7 @@
       --fondo-1: #ff9a9e;   /* color de arriba del degradado */
       --fondo-2: #fad0c4;   /* color de abajo del degradado */
       --texto:   #3b1f2b;   /* color de las letras */
+      --acento:  #c2185b;   /* color de los botones */
       --tarjeta: rgba(255, 255, 255, 0.55);
     }
 
@@ -23,9 +27,10 @@
       min-height: 100vh;
       min-height: 100dvh;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 24px;
+      gap: 20px;
+      padding: max(24px, env(safe-area-inset-top)) 20px 40px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       color: var(--texto);
       background: linear-gradient(160deg, var(--fondo-1), var(--fondo-2));
@@ -35,7 +40,7 @@
     .tarjeta {
       width: 100%;
       max-width: 420px;
-      padding: 36px 24px;
+      padding: 32px 22px;
       border-radius: 28px;
       background: var(--tarjeta);
       box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
@@ -45,39 +50,154 @@
     .dias    { font-size: 7rem; font-weight: 800; line-height: 1; margin: 16px 0 4px; }
     .etiqueta{ font-size: 1.4rem; font-weight: 600; }
     .reloj   { font-size: 1rem; margin-top: 18px; opacity: 0.75; font-variant-numeric: tabular-nums; }
-    .fecha   { font-size: 0.95rem; margin-top: 24px; opacity: 0.7; }
+    .fecha   { font-size: 0.95rem; margin-top: 24px; opacity: 0.75; }
     .corazon { font-size: 2rem; margin-top: 12px; }
-    label    { display: block; font-size: 0.85rem; opacity: 0.7; margin: 28px 0 8px; }
-    input[type="datetime-local"] {
-      font-size: 1.1rem; padding: 10px 14px; border-radius: 12px;
-      border: none; width: 100%; max-width: 300px; color: var(--texto);
+    .estado  { font-size: 0.8rem; opacity: 0.6; margin-top: 14px; min-height: 1em; }
+
+    h2 { font-size: 1.1rem; margin-bottom: 14px; }
+
+    /* Lista de encuentros */
+    ul { list-style: none; text-align: left; }
+    li {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 0; border-bottom: 1px solid rgba(0,0,0,0.08);
     }
+    li:last-child { border-bottom: none; }
+    li .info { flex: 1; font-size: 0.95rem; }
+    li .info small { display: block; opacity: 0.65; }
+    li.pasado { opacity: 0.45; }
+    .vacio { opacity: 0.6; font-size: 0.9rem; text-align: center; }
+
+    /* Formularios y botones */
+    input {
+      font-size: 1rem; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid rgba(0,0,0,0.1); width: 100%; color: var(--texto);
+      background: rgba(255,255,255,0.85); margin-bottom: 10px;
+      font-family: inherit;
+    }
+    button {
+      font-size: 1rem; font-weight: 600; padding: 10px 16px; border-radius: 12px;
+      border: none; background: var(--acento); color: white; cursor: pointer;
+      font-family: inherit;
+    }
+    button.secundario { background: rgba(255,255,255,0.8); color: var(--texto); }
+    button.mini { font-size: 0.85rem; padding: 6px 10px; }
+    button:disabled { opacity: 0.5; }
+    .fila { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .oculto { display: none !important; }
+    .error { color: #b00020; font-size: 0.9rem; margin-top: 8px; min-height: 1em; }
   </style>
 </head>
 <body>
-  <main class="tarjeta">
-    <p class="titulo" id="titulo">Faltan</p>
-    <p class="dias" id="dias">--</p>
-    <p class="etiqueta" id="etiqueta">días</p>
-    <p class="reloj" id="reloj"></p>
-    <p class="fecha" id="fecha"></p>
-    <p class="corazon">❤️</p>
 
-    <!-- Para probar: cambia la fecha aquí (de momento solo se guarda en ESTE móvil/ordenador) -->
-    <label for="selector">Cambiar fecha del encuentro</label>
-    <input type="datetime-local" id="selector">
+  <!-- ===== PANTALLA 1: pedir el código secreto (solo la primera vez) ===== -->
+  <section class="tarjeta oculto" id="pantallaCodigo">
+    <p class="corazon">🔒</p>
+    <h2>Introduce nuestro código secreto</h2>
+    <input type="password" id="campoCodigo" placeholder="Código secreto" autocomplete="off">
+    <button id="botonEntrar">Entrar</button>
+    <p class="error" id="errorCodigo"></p>
+  </section>
+
+  <!-- ===== PANTALLA 2: la cuenta atrás y las fechas ===== -->
+  <main class="oculto" id="pantallaApp" style="width:100%; display:flex; flex-direction:column; align-items:center; gap:20px;">
+
+    <section class="tarjeta">
+      <p class="titulo" id="titulo">Faltan</p>
+      <p class="dias" id="dias">--</p>
+      <p class="etiqueta" id="etiqueta">días</p>
+      <p class="reloj" id="reloj"></p>
+      <p class="fecha" id="fecha"></p>
+      <p class="corazon">❤️</p>
+      <p class="estado" id="estado"></p>
+    </section>
+
+    <section class="tarjeta">
+      <h2>Nuestros encuentros</h2>
+      <ul id="lista"></ul>
+    </section>
+
+    <section class="tarjeta">
+      <h2 id="tituloFormulario">Añadir un encuentro</h2>
+      <input type="datetime-local" id="campoFecha">
+      <input type="text" id="campoLugar" placeholder="Lugar (opcional)" maxlength="100">
+      <div class="fila">
+        <button id="botonGuardar">Guardar</button>
+        <button class="secundario oculto" id="botonCancelar">Cancelar</button>
+      </div>
+      <p class="error" id="errorFormulario"></p>
+    </section>
+
+    <section class="tarjeta">
+      <h2>Para tu pareja</h2>
+      <p style="font-size:0.9rem; opacity:0.75; margin-bottom:12px;">
+        Envía este enlace secreto por WhatsApp. Al abrirlo, entrará sin escribir el código.
+      </p>
+      <div class="fila">
+        <button class="secundario" id="botonCompartir">Compartir enlace secreto</button>
+        <button class="secundario" id="botonSalir">Cerrar sesión</button>
+      </div>
+    </section>
   </main>
 
   <script>
     // =====================================================
-    //  CONFIGURACIÓN: fecha y hora del encuentro
-    //  Formato: "AAAA-MM-DDTHH:MM" (año-mes-día, una T, hora:minutos)
+    //  CONFIGURACIÓN DE SUPABASE (lo copias de tu proyecto)
+    //  Supabase > Project Settings > Data API / API Keys
+    //  Estos dos datos NO son secretos: sin el código no sirven para nada.
     // =====================================================
-    const FECHA_INICIAL = "2026-12-26T21:00";   // se usa si aún no has elegido otra
-    const LUGAR = "";                           // opcional, por ejemplo "Madrid"
+    const SUPABASE_URL = "https://gleuxcypekbnnchagjjq.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_Z7cnhzUaIxXunLqSr8_zEQ_pjDqIE-u";
+
+    // ¡OJO! El código secreto NUNCA se escribe en este archivo.
+    // Cada móvil lo guarda en su propia memoria al entrar la primera vez.
 
     // --- A partir de aquí no hace falta tocar nada ---
 
+    const CLAVE_CODIGO = "nenaCodigo";      // dónde guarda el móvil el código
+    const CLAVE_COPIA  = "nenaEncuentros";  // copia de las fechas para verlas sin internet
+
+    let codigo = localStorage.getItem(CLAVE_CODIGO) || "";
+    let encuentros = JSON.parse(localStorage.getItem(CLAVE_COPIA) || "[]");
+    let editandoId = null;                  // si estamos cambiando una fecha existente
+
+    const $ = (id) => document.getElementById(id);
+
+    // ---------- 1. Hablar con Supabase ----------
+    // Llamamos a las funciones que creamos en la base de datos ("RPC").
+    async function llamar(funcion, datos) {
+      const respuesta = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + funcion, {
+        method: "POST",
+        headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({ p_codigo: codigo }, datos))
+      });
+      const texto = await respuesta.text();
+      const json = texto ? JSON.parse(texto) : null;
+      if (!respuesta.ok) {
+        const error = new Error((json && json.message) || ("Error " + respuesta.status));
+        error.codigoIncorrecto = error.message.includes("codigo incorrecto");
+        throw error;
+      }
+      return json;
+    }
+
+    async function cargar() {
+      try {
+        encuentros = await llamar("leer_encuentros", {});
+        localStorage.setItem(CLAVE_COPIA, JSON.stringify(encuentros));
+        const hora = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+        $("estado").textContent = "Sincronizado a las " + hora;
+        pintarTodo();
+        return true;
+      } catch (e) {
+        if (e.codigoIncorrecto) { salir("Ese código no es correcto."); return false; }
+        $("estado").textContent = "Sin conexión: mostrando las últimas fechas guardadas";
+        pintarTodo();
+        return true;
+      }
+    }
+
+    // ---------- 2. Fechas ----------
     // Convierte "2026-12-26T21:00" en una fecha con tu hora local
     function fechaLocal(texto) {
       const [dia, hora = "00:00"] = texto.split("T");
@@ -86,44 +206,30 @@
       return new Date(a, m - 1, d, hh, mm);
     }
 
-    // Días de calendario entre hoy y el día del encuentro.
-    // Usamos Date.UTC para que el cambio de horario (verano/invierno)
-    // no descuadre la cuenta en un día.
+    // Días de calendario entre hoy y el día del encuentro (a prueba de cambio de hora)
     function diasHasta(objetivo, ahora) {
       const hoy  = Date.UTC(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
       const meta = Date.UTC(objetivo.getFullYear(), objetivo.getMonth(), objetivo.getDate());
-      return Math.round((meta - hoy) / 86400000); // 86400000 ms = 1 día
+      return Math.round((meta - hoy) / 86400000);
     }
 
-    // "localStorage" es una pequeña memoria del navegador: guarda la fecha
-    // que elijas para que siga ahí al volver a abrir la página.
-    const CLAVE = "fechaHoraEncuentro";
-    const guardada = localStorage.getItem(CLAVE) || FECHA_INICIAL;
-    let objetivo = fechaLocal(guardada);
+    // El próximo encuentro es el primero que es hoy o más adelante
+    function proximoEncuentro() {
+      const ahora = new Date();
+      return encuentros.find(e => diasHasta(fechaLocal(e.fecha), ahora) >= 0) || null;
+    }
 
-    const selector = document.getElementById("selector");
-    selector.value = guardada;
-    selector.addEventListener("change", () => {
-      if (!selector.value) return;
-      localStorage.setItem(CLAVE, selector.value);
-      objetivo = fechaLocal(selector.value);
-      mostrarFecha();
-      actualizar();
-    });
-
-    // Muestra la fecha bonita: "sábado, 26 de diciembre de 2026 a las 21:00"
-    function mostrarFecha() {
-      const fechaBonita = objetivo.toLocaleDateString("es-ES", {
-        weekday: "long", day: "numeric", month: "long", year: "numeric"
+    function fechaBonita(texto, conAnio) {
+      const f = fechaLocal(texto);
+      const dia = f.toLocaleDateString("es-ES", {
+        weekday: "long", day: "numeric", month: "long", year: conAnio ? "numeric" : undefined
       });
-      const hora = objetivo.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-      document.getElementById("fecha").textContent =
-        "Nos vemos el " + fechaBonita + " a las " + hora + (LUGAR ? " en " + LUGAR : "");
+      const hora = f.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+      return dia + " a las " + hora;
     }
 
     function dosCifras(n) { return String(n).padStart(2, "0"); }
 
-    // Convierte milisegundos en "6 d 02 h 21 min 05 s"
     function textoTiempo(ms) {
       const d = Math.floor(ms / 86400000); ms %= 86400000;
       const h = Math.floor(ms / 3600000);  ms %= 3600000;
@@ -133,45 +239,217 @@
              dosCifras(m) + " min " + dosCifras(s) + " s";
     }
 
-    function actualizar() {
+    // ---------- 3. Dibujar la pantalla ----------
+    function pintarContador() {
+      const prox = proximoEncuentro();
+      const t = $("titulo"), n = $("dias"), et = $("etiqueta"), r = $("reloj");
+
+      if (!prox) {
+        t.textContent = "Sin fechas";
+        n.textContent = "💌";
+        et.textContent = "Añade nuestro próximo encuentro";
+        r.textContent = "";
+        $("fecha").textContent = "";
+        return;
+      }
+
+      const objetivo = fechaLocal(prox.fecha);
       const ahora = new Date();
       const dias  = diasHasta(objetivo, ahora);
-      const resto = objetivo - ahora;          // milisegundos que faltan
+      const resto = objetivo - ahora;
 
-      const elTitulo   = document.getElementById("titulo");
-      const elDias     = document.getElementById("dias");
-      const elEtiqueta = document.getElementById("etiqueta");
-      const elReloj    = document.getElementById("reloj");
+      $("fecha").textContent = "Nos vemos el " + fechaBonita(prox.fecha, true) +
+                               (prox.lugar ? " en " + prox.lugar : "");
 
       if (dias > 0) {
-        // Aún no es el día: el número grande baja cada medianoche
-        elTitulo.textContent   = "Faltan";
-        elDias.textContent     = dias;
-        elEtiqueta.textContent = dias === 1 ? "día" : "días";
-        elReloj.textContent    = "Exactamente: " + textoTiempo(resto);
+        t.textContent  = "Faltan";
+        n.textContent  = dias;
+        et.textContent = dias === 1 ? "día" : "días";
+        r.textContent  = "Exactamente: " + textoTiempo(resto);
       } else if (resto > 0) {
-        // Es el día, pero aún no ha llegado la hora
-        elTitulo.textContent   = "¡Es hoy!";
-        elDias.textContent     = "🥰";
-        elEtiqueta.textContent = "Nos vemos en";
-        elReloj.textContent    = textoTiempo(resto);
-      } else if (dias === 0) {
-        // Ya llegó la hora (hasta que acabe el día)
-        elTitulo.textContent   = "¡Por fin!";
-        elDias.textContent     = "🎉";
-        elEtiqueta.textContent = "¡Ya estamos juntos!";
-        elReloj.textContent    = "";
+        t.textContent  = "¡Es hoy!";
+        n.textContent  = "🥰";
+        et.textContent = "Nos vemos en";
+        r.textContent  = textoTiempo(resto);
       } else {
-        elTitulo.textContent   = "Ya nos vimos";
-        elDias.textContent     = "💌";
-        elEtiqueta.textContent = "Añade la próxima fecha";
-        elReloj.textContent    = "";
+        t.textContent  = "¡Por fin!";
+        n.textContent  = "🎉";
+        et.textContent = "¡Ya estamos juntos!";
+        r.textContent  = "";
       }
     }
 
-    mostrarFecha();
-    actualizar();                    // al abrir la página
-    setInterval(actualizar, 1000);   // y después, cada segundo
+    function pintarLista() {
+      const lista = $("lista");
+      lista.innerHTML = "";
+      if (encuentros.length === 0) {
+        lista.innerHTML = '<li class="vacio">Todavía no hay fechas</li>';
+        return;
+      }
+      const ahora = new Date();
+      for (const e of encuentros) {
+        const li = document.createElement("li");
+        if (diasHasta(fechaLocal(e.fecha), ahora) < 0) li.className = "pasado";
+
+        const info = document.createElement("div");
+        info.className = "info";
+        info.textContent = fechaBonita(e.fecha, true);
+        if (e.lugar) {
+          const lugar = document.createElement("small");
+          lugar.textContent = "📍 " + e.lugar;     // textContent: seguro ante textos raros
+          info.appendChild(lugar);
+        }
+
+        const editar = document.createElement("button");
+        editar.className = "secundario mini";
+        editar.textContent = "✏️";
+        editar.title = "Cambiar";
+        editar.addEventListener("click", () => empezarEdicion(e));
+
+        const borrar = document.createElement("button");
+        borrar.className = "secundario mini";
+        borrar.textContent = "🗑️";
+        borrar.title = "Borrar";
+        borrar.addEventListener("click", () => borrarEncuentro(e, borrar));
+
+        li.append(info, editar, borrar);
+        lista.appendChild(li);
+      }
+    }
+
+    function pintarTodo() { pintarContador(); pintarLista(); }
+
+    // ---------- 4. Añadir, cambiar y borrar ----------
+    function empezarEdicion(e) {
+      editandoId = e.id;
+      $("campoFecha").value = e.fecha;
+      $("campoLugar").value = e.lugar || "";
+      $("tituloFormulario").textContent = "Cambiar encuentro";
+      $("botonCancelar").classList.remove("oculto");
+      $("campoFecha").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function limpiarFormulario() {
+      editandoId = null;
+      $("campoFecha").value = "";
+      $("campoLugar").value = "";
+      $("tituloFormulario").textContent = "Añadir un encuentro";
+      $("botonCancelar").classList.add("oculto");
+      $("errorFormulario").textContent = "";
+    }
+
+    async function guardar() {
+      const fecha = $("campoFecha").value;          // "AAAA-MM-DDTHH:MM"
+      const lugar = $("campoLugar").value.trim();
+      if (!fecha) { $("errorFormulario").textContent = "Elige fecha y hora."; return; }
+
+      $("botonGuardar").disabled = true;
+      $("errorFormulario").textContent = "";
+      try {
+        await llamar("guardar_encuentro", { p_fecha: fecha, p_lugar: lugar, p_id: editandoId });
+        limpiarFormulario();
+        await cargar();
+      } catch (e) {
+        $("errorFormulario").textContent = "No se pudo guardar. ¿Tienes internet?";
+      }
+      $("botonGuardar").disabled = false;
+    }
+
+    async function borrarEncuentro(e, boton) {
+      // Para borrar hay que pulsar dos veces (evita borrados sin querer)
+      if (boton.dataset.confirmar !== "si") {
+        boton.dataset.confirmar = "si";
+        boton.textContent = "¿Borrar?";
+        setTimeout(() => { boton.dataset.confirmar = ""; boton.textContent = "🗑️"; }, 3000);
+        return;
+      }
+      boton.disabled = true;
+      try {
+        await llamar("borrar_encuentro", { p_id: e.id });
+        if (editandoId === e.id) limpiarFormulario();
+        await cargar();
+      } catch (err) {
+        boton.disabled = false;
+        $("estado").textContent = "No se pudo borrar. ¿Tienes internet?";
+      }
+    }
+
+    // ---------- 5. Código secreto y enlace para compartir ----------
+    function mostrar(pantalla) {
+      $("pantallaCodigo").classList.toggle("oculto", pantalla !== "codigo");
+      $("pantallaApp").classList.toggle("oculto", pantalla !== "app");
+    }
+
+    async function entrar(nuevoCodigo) {
+      codigo = nuevoCodigo.trim();
+      if (!codigo) return;
+      localStorage.setItem(CLAVE_CODIGO, codigo);
+      $("botonEntrar").disabled = true;
+      mostrar("app");
+      if (await cargar()) $("errorCodigo").textContent = "";
+      $("botonEntrar").disabled = false;
+    }
+
+    function salir(mensaje) {
+      codigo = "";
+      encuentros = [];
+      localStorage.removeItem(CLAVE_CODIGO);
+      localStorage.removeItem(CLAVE_COPIA);
+      $("campoCodigo").value = "";
+      $("errorCodigo").textContent = mensaje || "";
+      mostrar("codigo");
+    }
+
+    function enlaceSecreto() {
+      // La parte después de "#" nunca se envía a ningún servidor
+      return location.origin + location.pathname + "#c=" + encodeURIComponent(codigo);
+    }
+
+    $("botonEntrar").addEventListener("click", () => entrar($("campoCodigo").value));
+    $("campoCodigo").addEventListener("keydown", (ev) => { if (ev.key === "Enter") entrar($("campoCodigo").value); });
+    $("botonGuardar").addEventListener("click", guardar);
+    $("botonCancelar").addEventListener("click", limpiarFormulario);
+    $("botonSalir").addEventListener("click", () => salir(""));
+    $("botonCompartir").addEventListener("click", async () => {
+      const url = enlaceSecreto();
+      if (navigator.share) {
+        try { await navigator.share({ title: "Nuestra cuenta atrás", url }); } catch (e) {}
+      } else {
+        await navigator.clipboard.writeText(url);
+        $("botonCompartir").textContent = "¡Copiado!";
+        setTimeout(() => { $("botonCompartir").textContent = "Compartir enlace secreto"; }, 2000);
+      }
+    });
+
+    // ---------- 6. Arranque ----------
+    // Si se abre con el enlace secreto (#c=...), guardamos el código y lo quitamos de la barra
+    function codigoDelEnlace() {
+      const enHash = new URLSearchParams(location.hash.slice(1)).get("c");
+      if (enHash) history.replaceState(null, "", location.pathname);
+      return enHash;
+    }
+    window.addEventListener("hashchange", () => {
+      const enHash = codigoDelEnlace();
+      if (enHash) entrar(enHash);
+    });
+
+    const enHash = codigoDelEnlace();
+    if (enHash) {
+      entrar(enHash);
+    } else if (codigo) {
+      mostrar("app");
+      pintarTodo();           // primero lo guardado en el móvil, al instante
+      cargar();               // y luego lo último de internet
+    } else {
+      mostrar("codigo");
+    }
+
+    setInterval(pintarContador, 1000);                 // el reloj, cada segundo
+    setInterval(() => { if (codigo) cargar(); }, 60000); // fechas nuevas, cada minuto
+    // Al volver a la app desde otra, recarga las fechas por si tu pareja cambió algo
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && codigo) cargar();
+    });
   </script>
 </body>
 </html>
